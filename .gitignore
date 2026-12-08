@@ -1,5 +1,10 @@
-node_modules
-.DS_Store
-*.local
-.vscode
-.playwright-mcp
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+
+# Local tooling
+node_modules/
+.vercel/
+.netlify/
+.playwright-mcp/

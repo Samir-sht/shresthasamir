@@ -1,67 +1,48 @@
 # Samir Shrestha — Portfolio
 
-Single-page personal portfolio for Samir Shrestha, Support Engineer. Built with React, Tailwind CSS and Framer Motion.
+Personal portfolio for Samir Shrestha, Technical Support Engineer. Live at https://shresthasamir.name.np
 
-## Running it
+Plain HTML, CSS and JavaScript, plus one serverless function for the AI chat assistant (Google Gemini).
 
-```bash
-npm install
-npm run dev      # development server
-npm run build    # production build, written to the repository root
-```
+## Run locally
 
-## Structure
+Needs Node.js 18 or newer. No `npm install` required.
 
-The Vite project lives in `app/`. `npm run build` writes its output to the
-repository root (`index.html`, `assets/`, and the files from `app/public/`),
-because GitHub Pages serves this repository from the `main` branch root.
-That build output is committed — see Deployment below.
+1. Copy `.env.example` to `.env` and put your Gemini API key in it.
+2. Run:
+
+   ```bash
+   npm run dev
+   ```
+
+3. Open http://localhost:3000
+
+You can also preview with VS Code Live Server; the chat will use the local server from `npm run dev` if it is running.
+
+## Files
 
 | Path | What it holds |
 | --- | --- |
-| `app/src/data/profile.js` | All content — profile facts, skills, services, experience, projects, testimonials. Edit copy here, not in the components. |
-| `app/src/components/` | One component per section, plus shared primitives. |
-| `app/index.html` | Meta title, meta description, Open Graph / Twitter tags and Person structured data. **This is the source**; the `index.html` at the root is generated. |
-| `index.html`, `assets/` | Generated build output. Do not edit by hand. |
+| `index.html` | All page content, SEO meta tags and structured data |
+| `styles.css` | Design, layout, animations and responsive rules |
+| `script.js` | Loading screen, reveal animations, counters, nav, cursor effects |
+| `chat.js` | Chat widget in the browser (talks only to `/api/chat`) |
+| `api/chat.js` | Serverless function: holds the assistant's instructions and Samir's facts, calls Gemini with the key from `GEMINI_API_KEY` |
+| `dev-server.js` | Local server for development (serves the site and `/api/chat`) |
+| `robots.txt`, `sitemap.xml`, `site.webmanifest`, `og-image.png` | SEO and sharing |
 
-### Components
-
-- `Navbar` — sticky transparent navbar that gains a blurred background on scroll, with a mobile hamburger menu
-- `ScrollProgress` — gradient scroll progress indicator
-- `CursorGlow` — pointer glow, desktop only (skipped on touch, small screens and reduced motion)
-- `Hero`, `About`, `Skills`, `Services`, `Experience`, `Projects`, `Testimonials`, `Contact`, `Footer`
-- `Reveal`, `SectionHeading`, `Counter`, `Icon` — shared primitives
-
-## Placeholders to replace
-
-1. **Profile photo** — the placeholder block in `app/src/components/Hero.jsx`. Drop an image into `app/public/` and swap the block for an `<img>`.
-2. **Projects** — all three cards in `projects` (`app/src/data/profile.js`) are placeholders.
-3. **Testimonials** — all three cards in `testimonials` are placeholders; replace them only with real feedback you have permission to publish.
-4. **Open Graph image** — `app/public/og-image.png` (1200×630) is generated artwork, rendered from `app/public/og-image.svg`. Replace both if you want a photo-based preview card.
-
-## Contact form
-
-Validation is front-end only (required fields, email format, minimum message length). No message is sent anywhere — wire it to a form service or backend endpoint in `app/src/components/Contact.jsx` when you have one.
-
-## Accessibility and motion
-
-Every animation is disabled under `prefers-reduced-motion`: scroll reveals render in place, counters show their final value, the testimonial slider stops auto-advancing, and the cursor glow does not mount.
+To change what the chatbot knows, edit the facts in `api/chat.js`.
 
 ## Deployment
 
-GitHub Pages serves this repository from **main / root** (Settings → Pages → Deploy from a branch). The build output is therefore committed to the repository root, and the deploy is simply the push.
+The chat assistant needs a host that runs serverless functions. On **Vercel**:
 
-**To publish a change:**
+1. Import this repository at vercel.com (no build settings needed).
+2. In Project Settings → Environment Variables add `GEMINI_API_KEY`.
+3. Add the domain `shresthasamir.name.np` in Project Settings → Domains and update DNS as Vercel shows.
 
-```bash
-npm run build
-git add -A
-git commit -m "..."
-git push
-```
+GitHub Pages can serve the site too (the `CNAME` file keeps the custom domain), but the chat assistant will not reply there because Pages cannot run the server function.
 
-The site updates within a minute or so of the push.
+## Secrets
 
-- Forgetting `npm run build` means the push changes the source but not the live site. `.github/workflows/build-check.yml` catches this: it rebuilds on every push and fails if the committed output is stale.
-- The custom domain is `shresthasamir.name.np`. It lives in **two** places that must stay in sync: the root `CNAME` file (which GitHub maintains) and `app/public/CNAME` (which the build copies to the root). **Do not delete either** — without them Pages drops the custom domain.
-- If you ever switch Pages to the "GitHub Actions" source, the committed root build is ignored and you will need a deploy workflow instead. Changing this setting also resets the custom domain, so re-enter it afterwards.
+The API key lives only in `.env` locally (ignored by git) and in the host's environment variables. Never commit it.
