@@ -1,7 +1,8 @@
-// AI assistant widget. Talks only to /api/chat on this site; the API key stays on the server.
+// AI assistant widget. Talks only to the chat function; the API key stays on the server.
 (() => {
-  // On the live site the chat runs at /api/chat. In a local preview that isn't the chat server
-  // (VS Code Live Server, or the file opened directly) use the local chat server from `npm run dev`.
+  // Where the chat function runs:
+  // - Live site: /api/chat on the same domain, answered by the Cloudflare Worker.
+  // - Local preview that isn't the chat server (Live Server, file): the local `npm run dev` server.
   const LOCAL_PREVIEW = location.protocol === 'file:' ||
     (['localhost', '127.0.0.1'].includes(location.hostname) && location.port !== '3000');
   const ENDPOINT = LOCAL_PREVIEW ? 'http://localhost:3000/api/chat' : '/api/chat';

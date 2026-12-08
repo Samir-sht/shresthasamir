@@ -1,9 +1,15 @@
-// Serverless chat endpoint: POST /api/chat
-// The Gemini API key is read from the GEMINI_API_KEY environment variable on the server.
+// Chat endpoint: POST /api/chat
+// Runs as a Cloudflare Worker on the live site (route: shresthasamir.name.np/api/*)
+// and in the local dev server (npm run dev).
+// The Gemini API key comes from the GEMINI_API_KEY secret / environment variable.
 // It is never sent to the browser.
 
-const MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-latest,gemini-flash-lite-latest')
-  .split(',').map((m) => m.trim()).filter(Boolean);
+// Works in Cloudflare Workers (settings arrive as `env`) and in Node (process.env)
+const setting = (env, name) =>
+  env?.[name] ?? (typeof process !== 'undefined' ? process.env?.[name] : undefined);
+const modelsFrom = (env) =>
+  (setting(env, 'GEMINI_MODEL') || 'gemini-flash-latest,gemini-flash-lite-latest')
+    .split(',').map((m) => m.trim()).filter(Boolean);
 
 const MAX_MESSAGES = 16;        // conversation turns kept for context
 const MAX_CHARS = 1000;         // per message
@@ -112,7 +118,10 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const hostname = (h) => (h || '').replace(/:\d+$/, '');
 const originHost = (origin) => { try { return new URL(origin).host; } catch { return ''; } };
 
-export async function handleChat(request) {
+// The live site's own addresses (www and non-www) may call this endpoint
+const ALLOWED_ORIGINS = new Set(['https://shresthasamir.name.np', 'https://www.shresthasamir.name.np']);
+
+export async function handleChat(request, env) {
   const origin = request.headers.get('origin');
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
 
@@ -120,28 +129,30 @@ export async function handleChat(request) {
   // or opened as a file to call the local chat server. Never applies on the live site.
   const localDev = LOCAL_HOSTS.has(hostname(host)) &&
     (origin === 'null' || LOCAL_HOSTS.has(hostname(originHost(origin))));
-  const cors = localDev && origin
-    ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' }
+  const allowedOrigin = localDev || (origin && ALLOWED_ORIGINS.has(origin));
+  const cors = allowedOrigin && origin
+    ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' }
     : {};
 
-  const response = await route(request, origin, host, localDev);
+  const response = await route(request, origin, host, allowedOrigin, env);
   for (const [k, v] of Object.entries(cors)) response.headers.set(k, v);
   return response;
 }
 
-async function route(request, origin, host, localDev) {
+async function route(request, origin, host, allowedOrigin, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
-  // Only accept requests from this site's own pages
-  if (origin && host && !localDev && originHost(origin) !== host) {
+  // Only accept requests from this site's own pages or the allowed origins above
+  if (origin && host && !allowedOrigin && originHost(origin) !== host) {
     return json({ error: 'Forbidden' }, 403);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = setting(env, 'GEMINI_API_KEY');
   if (!apiKey) return json({ error: 'The assistant is not configured yet.' }, 500);
 
-  const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'local';
+  const ip = request.headers.get('cf-connecting-ip') ||
+    (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'local';
   if (rateLimited(ip)) {
     return json({ error: "You're sending messages quickly. Please wait a minute and try again." }, 429);
   }
@@ -152,7 +163,7 @@ async function route(request, origin, host, localDev) {
   if (!messages) return json({ error: 'Please type a message.' }, 400);
 
   let lastError;
-  for (const model of MODELS) {
+  for (const model of modelsFrom(env)) {
     try {
       const reply = await askGemini(model, messages, apiKey);
       return json({ reply });
@@ -166,5 +177,5 @@ async function route(request, origin, host, localDev) {
   return json({ error: 'The assistant is busy right now. Please try again in a moment, or email sht.samir13@gmail.com.' }, 503);
 }
 
-// Vercel Functions (Web standard signature)
-export default { fetch: handleChat };
+// Cloudflare Workers entry point
+export default { fetch: (request, env) => handleChat(request, env) };
