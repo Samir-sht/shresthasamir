@@ -32,3 +32,5 @@ When you change something on the site (a new job, a new result), update the matc
 ## Deployment
 
 GitHub Pages serves the `main` branch. Every push to `main` updates the live site.
+
+**After changing `styles.css`, `script.js` or `chat.js`,** bump the `?v=` number on their links at the top and bottom of `index.html` (for example `?v=20261208b` → `?v=20261209a`). Cloudflare and browsers cache these files for hours; a new number makes everyone get the new version immediately.
